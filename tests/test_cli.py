@@ -8,7 +8,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 from samples.make_samples import main as make_main
-from src.cli import main
+from src.cli import dedupe, main
 
 
 def run(argv):
@@ -71,3 +71,32 @@ class 표본에_돌린다(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class 사본_접기(unittest.TestCase):
+    """텍스트가 같은 파일을 한 건으로 접는다.
+
+    이 저장소가 처음 발표한 「121 건」은 이 접기를 안 한 값이었다. 실제
+    고유 문서는 104 건이고, 접힌 17 건은 캐시를 피하려고 만든 재저장본과
+    같은 공고가 두 번 올라온 것이었다.
+    """
+
+    def test_같은_키는_한_건으로_접는다(self):
+        rows = [{"파일": "a", "텍스트키": "K1"},
+                {"파일": "b", "텍스트키": "K1"},
+                {"파일": "c", "텍스트키": "K2"}]
+        kept, groups = dedupe(rows)
+        self.assertEqual([r["파일"] for r in kept], ["a", "c"])
+        self.assertEqual(groups, {"a": ["b"]})
+
+    def test_접을_것이_없으면_묶음도_없다(self):
+        rows = [{"파일": "a", "텍스트키": "K1"}, {"파일": "b", "텍스트키": "K2"}]
+        kept, groups = dedupe(rows)
+        self.assertEqual(len(kept), 2)
+        self.assertEqual(groups, {})
+
+    def test_먼저_나온_파일이_대표가_된다(self):
+        rows = [{"파일": "z", "텍스트키": "K"}, {"파일": "a", "텍스트키": "K"}]
+        kept, groups = dedupe(rows)
+        self.assertEqual(kept[0]["파일"], "z")
+        self.assertEqual(groups["z"], ["a"])

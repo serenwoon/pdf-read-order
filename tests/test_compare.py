@@ -88,3 +88,26 @@ class 집계(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class 반올림에_속지_않기(unittest.TestCase):
+    """「첫 글자부터 다름」을 앞부분 일치율로 세면 한 건을 더 센다.
+
+    2026-09-03 에 실제로 그랬다 -- 4,510 자 중 1 자가 맞은 문서의 일치율이
+    소수 한 자리 반올림으로 0.0% 가 나와, 55 건을 56 건으로 발표했다.
+    """
+
+    def test_한_글자만_맞아도_첫_글자부터는_아니다(self):
+        a = "가" + "나" * 4509
+        b = "가" + "다" * 4509
+        row = compare({"왼쪽": a, "오른쪽": b})
+        self.assertEqual(row["첫 불일치"], 1)
+        self.assertEqual(row["앞부분 일치율"], 0.0, "반올림으로 0.0 이 되는 것이 이 시험의 전제다")
+
+    def test_요약은_반올림을_안_쓴다(self):
+        one_char = compare({"왼쪽": "가" + "나" * 4509, "오른쪽": "가" + "다" * 4509})
+        from_zero = compare({"왼쪽": "나" * 10, "오른쪽": "다" * 10})
+        for r in (one_char, from_zero):
+            r["갈래"] = ORDER_ONLY          # 갈래는 이 시험의 관심사가 아니다
+        s = summarize([one_char, from_zero])
+        self.assertEqual(s["첫 글자부터 다름"], 1, "한 글자라도 맞았으면 안 센다")

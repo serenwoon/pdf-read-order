@@ -75,13 +75,20 @@ def compare(texts):
 
 
 def summarize(rows):
-    """문서별 판정을 모아 갈래별 건수와, 문자가 달라진 문서의 잃음·얻음 합을 낸다."""
+    """문서별 판정을 모아 갈래별 건수와, 문자가 달라진 문서의 잃음·얻음 합을 낸다.
+
+    「첫 글자부터 다름」은 첫 불일치가 0 인 것만 센다. 앞부분 일치율로 세면
+    안 된다 -- 그 값은 소수 한 자리로 반올림해서, 4,510 자 중 1 자가 맞은
+    문서가 0.0% 로 나온다. 2026-09-03 에 그렇게 한 건을 더 세고 있었다.
+    """
     kinds = Counter(r["갈래"] for r in rows)
     differ = [r for r in rows if r["갈래"] == CHARS_DIFFER]
+    order_only = [r for r in rows if r["갈래"] == ORDER_ONLY]
     return {
         "문서": len(rows),
         "갈래": dict(kinds),
         "문자가 다른 문서": len(differ),
         "잃음 합": sum(r["잃음"] for r in differ),
         "얻음 합": sum(r["얻음"] for r in differ),
+        "첫 글자부터 다름": sum(1 for r in order_only if r["첫 불일치"] == 0),
     }

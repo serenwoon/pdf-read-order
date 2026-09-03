@@ -43,3 +43,19 @@ def read_all(pdf_path):
 def control_chars(text):
     """줄바꿈·탭을 뺀 제어문자 수. 한글 워드프로세서에서 내보낸 PDF 에 자주 있다."""
     return sum(1 for c in text or "" if ord(c) < 0x20 and c not in "\n\r\t")
+
+
+def text_key(pdf_path):
+    """꺼낸 텍스트의 해시. 파일이 달라도 텍스트가 같으면 같은 값이 나온다.
+
+    폴더에 같은 문서의 재저장본이 섞여 있으면 건수가 조용히 부풀어 오른다.
+    파일 해시로는 못 잡는다 -- 메타데이터만 바꿔 저장한 파일은 바이트가 다르다.
+    2026-09-03 에 이 코퍼스에서 121 건이 실은 104 건이었다는 것을 이걸로 알았다.
+    """
+    import hashlib
+    doc = fitz.open(pdf_path)
+    try:
+        text = "".join(page.get_text() for page in doc)
+    finally:
+        doc.close()
+    return hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()

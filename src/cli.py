@@ -13,7 +13,7 @@ import unicodedata
 from pathlib import Path
 
 from .compare import CHARS_DIFFER, ORDER_ONLY, SAME, compare, summarize
-from .read import ORDERS, read_all
+from .read import ORDERS, read_all, text_key
 
 for _s in (sys.stdout, sys.stderr):
     if hasattr(_s, "reconfigure"):
@@ -38,8 +38,26 @@ def scan(folder):
             continue
         row = compare(texts)
         row["파일"] = pdf.stem
+        row["텍스트키"] = text_key(pdf)
         rows.append(row)
     return rows, failed
+
+
+def dedupe(rows):
+    """텍스트가 같은 파일을 한 건으로 접는다. 접은 묶음도 같이 돌려준다.
+
+    수를 부풀리지 않으려는 것이다. 이 저장소가 처음 발표한 「121 건」은 이
+    접기를 안 한 값이었고, 실제 고유 문서는 104 건이었다.
+    """
+    seen, kept, groups = {}, [], {}
+    for r in rows:
+        k = r.get("텍스트키")
+        if k in seen:
+            groups.setdefault(seen[k], []).append(r["파일"])
+            continue
+        seen[k] = r["파일"]
+        kept.append(r)
+    return kept, groups
 
 
 def main(argv=None):
@@ -53,9 +71,12 @@ def main(argv=None):
         print(f"폴더가 없다: {folder}")
         return 2
 
-    rows, failed = scan(folder)
+    raw, failed = scan(folder)
+    rows, dup_groups = dedupe(raw)
     names = [n for n, _ in ORDERS]
-    head = f"PDF {len(rows)}건 · 읽기 방식 {names[0]} 대 {names[1]}"
+    head = f"PDF {len(raw)}건 · 읽기 방식 {names[0]} 대 {names[1]}"
+    if dup_groups:
+        head += f" · 텍스트가 같아 접은 사본 {sum(len(v) for v in dup_groups.values())}건 → 고유 {len(rows)}건"
     if failed:
         head += f" · 못 읽음 {len(failed)}건 {[f for f, _ in failed]}"
     print(head)
@@ -64,6 +85,12 @@ def main(argv=None):
         print()
         print(f"잰 것이 없다. {folder} 에 pdf 가 없다.")
         return 1
+
+    if dup_groups:
+        print()
+        print("  같은 텍스트를 낸 파일 묶음 — 아래 집계는 각 묶음을 한 건으로 센다")
+        for first, rest in sorted(dup_groups.items()):
+            print(f"    {first} ← {', '.join(rest)}")
 
     s = summarize(rows)
     print()
@@ -88,7 +115,7 @@ def main(argv=None):
 
     order_rows = [r for r in rows if r["갈래"] == ORDER_ONLY]
     if order_rows:
-        zero = sum(1 for r in order_rows if r["앞부분 일치율"] == 0.0)
+        zero = s["첫 글자부터 다름"]   # 앞부분 일치율로 세면 안 된다 -- 반올림이 한 건을 더 센다
         print(f"순서만 바뀐 문서 {len(order_rows)}건 중 첫 글자부터 다른 것 {zero}건")
         print()
 
